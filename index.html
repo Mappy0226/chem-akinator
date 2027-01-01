@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>有機化合物アキネーター｜ベンゼン博士</title>
+  <meta name="description" content="頭の中に思い浮かべた有機化合物を、ベンゼン博士が構造の質問だけで当てます。" />
+
+  <!-- OGP / Xカード（公開後に og:image を公開URLに合わせてください） -->
+  <meta property="og:title" content="有機化合物アキネーター｜ベンゼン博士" />
+  <meta property="og:description" content="思い浮かべた有機化合物を、ベンゼン博士が構造の質問だけで当てます。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="ogp.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <script src="https://unpkg.com/smiles-drawer@1.2.0/dist/smiles-drawer.min.js"></script>
+  <style>
+    :root {
+      --bg-top: #090d1a;
+      --bg-mid: #0f172a;
+      --bg-bottom: #1e1b4b;
+      --card: rgba(15, 23, 42, 0.84);
+      --surface: rgba(30, 41, 59, 0.72);
+      --border: rgba(56, 189, 248, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --gold: #fbbf24;
+      --yes: #10b981;
+      --prob-yes: #059669;
+      --idk: #475569;
+      --prob-no: #d97706;
+      --no: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(168, 85, 247, 0.2), transparent 45%),
+        linear-gradient(160deg, var(--bg-top) 0%, var(--bg-mid) 45%, var(--bg-bottom) 100%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 430px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 16px 18px 18px;
+      box-shadow:
+        0 0 28px rgba(56, 189, 248, 0.14),
+        0 20px 50px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(14px);
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .badge {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    #q-counter {
+      font-weight: 700;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ベンゼン博士エリア */
+    .mascot-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 2px 0 12px;
+    }
+
+    .mascot-svg {
+      width: 146px;
+      height: 146px;
+      filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.38));
+      animation: float 3.2s ease-in-out infinite;
+      transition: filter 0.3s ease;
+    }
+
+    .mascot-svg.state-confident {
+      filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.6));
+    }
+
+    .mascot-svg.state-eureka {
+      filter: drop-shadow(0 0 24px rgba(251, 191, 36, 0.65));
+      animation: bounce 0.55s ease-in-out infinite alternate;
+    }
+
+    .mascot-svg.state-shocked {
+      filter: drop-shadow(0 0 18px rgba(239, 68, 68, 0.5));
+      animation: shake 0.32s ease-in-out 2;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes bounce {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-7px) scale(1.04); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px) rotate(-2.5deg); }
+      75% { transform: translateX(5px) rotate(2.5deg); }
+    }
+
+    /* 内側のπ電子リング回転 */
+    .pi-ring {
+      transform-origin: 100px 108px;
+      animation: spin 15s linear infinite;
+      transition: stroke 0.3s ease;
+    }
+    .mascot-svg.state-confident .pi-ring {
+      animation-duration: 6s;
+      stroke: #38bdf8;
+    }
+    .mascot-svg.state-eureka .pi-ring {
+      animation-duration: 2.8s;
+      stroke: #fbbf24;
+    }
+    .mascot-svg.state-shocked .pi-ring {
+      animation-play-state: paused;
+      stroke: #f87171;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .face-group { display: none; }
+    .mascot-svg.state-normal .face-normal { display: block; }
+    .mascot-svg.state-confident .face-confident { display: block; }
+    .mascot-svg.state-eureka .face-eureka { display: block; }
+    .mascot-svg.state-shocked .face-shocked { display: block; }
+
+    .speech {
+      position: relative;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.12);
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 12px;
+      margin-top: 2px;
+      text-align: center;
+      max-width: 96%;
+    }
+
+    .speech::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%) rotate(45deg);
+      width: 9px;
+      height: 9px;
+      background: #0f172a;
+      border-left: 1px solid rgba(251, 191, 36, 0.42);
+      border-top: 1px solid rgba(251, 191, 36, 0.42);
+    }
+
+    /* 確信度バー */
+    .meter-wrap { margin-bottom: 10px; }
+    .meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .meter-bg {
+      height: 6px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--purple), var(--gold));
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* スタート画面 */
+    .start-title {
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.03em;
+      margin: 4px 0 18px;
+      color: #f8fafc;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+
+    /* 質問カード */
+    .question-box {
+      background: var(--surface);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.06);
+      border-radius: 16px;
+      padding: 14px;
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .question-box.fade {
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0.25; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ボタン群（スマホ1画面に収まる4段構成） */
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      box-shadow: 0 0 20px rgba(14, 165, 233, 0.42);
+      border-color: rgba(125, 211, 252, 0.45);
+      width: 100%;
+      padding: 14px;
+    }
+    .btn-yes {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+    }
+    .btn-prob-yes {
+      background: rgba(5, 150, 105, 0.85);
+      font-size: 14px;
+      padding: 11px 10px;
+    }
+    .btn-idk {
+      background: rgba(71, 85, 105, 0.85);
+      font-size: 14px;
+      padding: 10px 14px;
+    }
+    .btn-prob-no {
+      background: rgba(217, 119, 6, 0.88);
+      font-size: 14px;
+      padding: 11px 10px;
+    }
+    .btn-no {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.28);
+    }
+
+    .btn-undo {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 0 0;
+      width: 100%;
+    }
+    .btn-undo:hover { filter: none; color: var(--cyan); }
+    .btn-undo:disabled { opacity: 0.3; }
+
+    .btn-x {
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .btn-wiki {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0284c7;
+      text-decoration: none;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #e0f2fe;
+    }
+    .btn-wiki:hover { filter: brightness(0.95); }
+
+    /* スクショ映えする結果カード（構造式の視認性のため白ベース＋ネオン枠） */
+    .result-card {
+      background: #ffffff;
+      color: #0f172a;
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      border-radius: 18px;
+      padding: 14px 14px 12px;
+      text-align: center;
+      margin-bottom: 12px;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.22);
+    }
+    .result-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #059669;
+      background: #ecfdf5;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .result-name {
+      font-size: 21px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .result-formula {
+      font-size: 14px;
+      color: #475569;
+      font-weight: 700;
+      margin: 2px 0 4px;
+      letter-spacing: 0.02em;
+    }
+    .result-formula sub {
+      font-size: 0.72em;
+      vertical-align: sub;
+    }
+    .structure-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 145px;
+    }
+    .structure-wrap canvas {
+      width: 100%;
+      max-width: 280px;
+      height: auto;
+      display: block;
+    }
+
+    /* 敗北画面 */
+    .lose-title {
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--text);
+      text-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+      margin-bottom: 12px;
+    }
+    .lose-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .lose-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
+    }
+
+    /* 隠しデバッグパネル（左上バッジ5回タップで表示） */
+    .debug-panel {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px dashed rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .debug-panel.open { display: block; }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.6;
+      display: none;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app">
+    <div class="header">
+      <span id="secret-badge" class="badge">有機化合物アキネーター</span>
+      <span id="q-counter">読み込み中…</span>
+    </div>
+
+    <div id="error-box" class="error-box"></div>
+
+    <!-- ネオン版 ベンゼン博士マスコット (SVG) -->
+    <div class="mascot-stage">
+      <svg id="mascot" class="mascot-svg state-normal" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="55%" stop-color="#818cf8" />
+            <stop offset="100%" stop-color="#c084fc" />
+          </linearGradient>
+          <linearGradient id="capGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#312e81" />
+            <stop offset="100%" stop-color="#1e1b4b" />
+          </linearGradient>
+        </defs>
+
+        <!-- まわりのキラキラ（π電子イメージ） -->
+        <circle cx="26" cy="72" r="3" fill="#fbbf24" opacity="0.85" />
+        <circle cx="176" cy="64" r="2.8" fill="#38bdf8" opacity="0.9" />
+        <circle cx="170" cy="150" r="3.5" fill="#c084fc" opacity="0.8" />
+        <circle cx="30" cy="148" r="2.4" fill="#38bdf8" opacity="0.8" />
+
+        <!-- 白衣の襟とネオンレッドの蝶ネクタイ -->
+        <path d="M72 162 L100 186 L128 162 L134 186 L66 186 Z" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
+        <polygon points="100,174 87,167 87,181" fill="#f43f5e" />
+        <polygon points="100,174 113,167 113,181" fill="#f43f5e" />
+        <circle cx="100" cy="174" r="4" fill="#fb7185" />
+
+        <!-- 六角形の本体（ベンゼン環） -->
+        <polygon
+          points="100,52 150,80 150,136 100,164 50,136 50,80"
+          fill="#0f172a"
+          stroke="url(#ringGrad)"
+          stroke-width="7.5"
+          stroke-linejoin="round"
+        />
+
+        <!-- 内側の共鳴リング（回転アニメーション） -->
+        <circle
+          class="pi-ring"
+          cx="100"
+          cy="108"
+          r="37"
+          fill="rgba(56, 189, 248, 0.08)"
+          stroke="#fbbf24"
+          stroke-width="3"
+          stroke-dasharray="7 5"
+        />
+
+        <!-- 博士帽（角帽＆発光タッセル） -->
+        <path d="M74 52 L74 63 Q100 71 126 63 L126 52 Z" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" />
+        <polygon points="100,26 146,45 100,60 54,45" fill="url(#capGrad)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
+        <circle cx="100" cy="43" r="3" fill="#fbbf24" />
+        <path d="M100 43 Q126 44 139 54 L139 70" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" />
+        <polygon points="139,68 134,78 144,78" fill="#fbbf24" />
+
+        <!-- 表情1: 通常（ネオン縁の丸メガネ＋白ひげ） -->
+        <g class="face-group face-normal">
+          <circle cx="84" cy="102" r="11" fill="rgba(56, 189, 248, 0.14)" stroke="#38bdf8" stroke-width="2.8" />
+          <circle cx="116" cy="102" r="11" fill="rgba(56, 189, 248, 0.14)" stroke="#38bdf8" stroke-width="2.8" />
+          <line x1="95" y1="102" x2="105" y2="102" stroke="#38bdf8" stroke-width="2.8" />
+          <circle cx="85" cy="102" r="3.4" fill="#f8fafc" />
+          <circle cx="117" cy="102" r="3.4" fill="#f8fafc" />
+          <path d="M84 123 Q92 117 100 122 Q108 117 116 123 Q108 128 100 125 Q92 128 84 123 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2" />
+        </g>
+
+        <!-- 表情2: 確信（メガネがキラーン＋ニヤリ） -->
+        <g class="face-group face-confident">
+          <circle cx="84" cy="102" r="11" fill="rgba(56, 189, 248, 0.34)" stroke="#7dd3fc" stroke-width="2.8" />
+          <circle cx="116" cy="102" r="11" fill="rgba(56, 189, 248, 0.34)" stroke="#7dd3fc" stroke-width="2.8" />
+          <line x1="95" y1="102" x2="105" y2="102" stroke="#7dd3fc" stroke-width="2.8" />
+          <line x1="77" y1="107" x2="86" y2="95" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" />
+          <line x1="109" y1="107" x2="118" y2="95" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M82 121 Q92 115 100 121 Q108 115 118 121 Q109 127 100 124 Q91 127 82 121 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" />
+          <path d="M93 130 Q100 135 107 130" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" />
+        </g>
+
+        <!-- 表情3: ひらめき（目がゴールドの星＋スパーク） -->
+        <g class="face-group face-eureka">
+          <circle cx="84" cy="102" r="11" fill="rgba(251, 191, 36, 0.2)" stroke="#fbbf24" stroke-width="2.8" />
+          <circle cx="116" cy="102" r="11" fill="rgba(251, 191, 36, 0.2)" stroke="#fbbf24" stroke-width="2.8" />
+          <line x1="95" y1="102" x2="105" y2="102" stroke="#fbbf24" stroke-width="2.8" />
+          <polygon points="84,95 86,100 91,102 86,104 84,109 82,104 77,102 82,100" fill="#fbbf24" />
+          <polygon points="116,95 118,100 123,102 118,104 116,109 114,104 109,102 114,100" fill="#fbbf24" />
+          <path d="M82 120 Q92 114 100 120 Q108 114 118 120 Q109 125 100 123 Q91 125 82 120 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" />
+          <path d="M91 126 Q100 137 109 126 Z" fill="#fbbf24" />
+          <path d="M162 56 L172 48 M166 66 L178 66 M162 76 L172 82" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" />
+        </g>
+
+        <!-- 表情4: 外した・参った（メガネずれ＋汗） -->
+        <g class="face-group face-shocked">
+          <g transform="rotate(-7 100 104)">
+            <circle cx="84" cy="103" r="11" fill="rgba(239, 68, 68, 0.14)" stroke="#f87171" stroke-width="2.6" />
+            <circle cx="116" cy="103" r="11" fill="rgba(239, 68, 68, 0.14)" stroke="#f87171" stroke-width="2.6" />
+            <line x1="95" y1="103" x2="105" y2="103" stroke="#f87171" stroke-width="2.6" />
+            <path d="M79 98 L89 108 M89 98 L79 108" stroke="#f87171" stroke-width="2.8" stroke-linecap="round" />
+            <path d="M111 98 L121 108 M121 98 L111 108" stroke="#f87171" stroke-width="2.8" stroke-linecap="round" />
+          </g>
+          <path d="M85 126 Q92 122 100 126 Q108 122 115 126" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M137 82 Q142 91 137 95 Q132 91 137 82 Z" fill="#38bdf8" />
+        </g>
+      </svg>
+      <div id="speech" class="speech">有機化合物を1つ思い浮かべてくれ。</div>
+    </div>
+
+    <!-- スタート画面 -->
+    <div id="screen-start" class="screen active">
+      <h1 class="start-title">ベンゼン博士の分子当て</h1>
+      <button id="btn-start" class="btn-primary" disabled>はじめる</button>
+    </div>
+
+    <!-- 質問画面 -->
+    <div id="screen-play" class="screen">
+      <div class="meter-wrap">
+        <div class="meter-label">
+          <span>確信度</span>
+          <span id="confidence-text">0%</span>
+        </div>
+        <div class="meter-bg">
+          <div id="confidence-bar" class="meter-fill"></div>
+        </div>
+      </div>
+
+      <div id="question-text" class="question-box">読み込み中…</div>
+
+      <div class="btn-stack">
+        <button class="btn-yes" data-ans="yes">はい</button>
+        <div class="btn-row">
+          <button class="btn-prob-yes" data-ans="probably">たぶんそう</button>
+          <button class="btn-prob-no" data-ans="probably_not">たぶん違う</button>
+        </div>
+        <button class="btn-idk" data-ans="idk">わからない</button>
+        <button class="btn-no" data-ans="no">いいえ</button>
+      </div>
+
+      <button id="btn-undo" class="btn-undo" disabled>← 1つ前に戻る</button>
+    </div>
+
+    <!-- 推測（回答発表）画面 -->
+    <div id="screen-guess" class="screen">
+      <div class="result-card">
+        <div id="guess-name" class="result-name"></div>
+        <div id="guess-formula" class="result-formula"></div>
+        <div class="structure-wrap">
+          <canvas id="structure-canvas" width="420" height="240"></canvas>
+        </div>
+        <a id="guess-wiki" class="btn-wiki" href="#" target="_blank" rel="noopener noreferrer">Wikipediaで見る ↗</a>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-correct" class="btn-yes">正解！</button>
+        <button id="btn-wrong" class="btn-no">ちがう</button>
+      </div>
+    </div>
+
+    <!-- 正解後のシェア画面 -->
+    <div id="screen-win" class="screen">
+      <div class="result-card">
+        <div id="win-meta" class="result-tag"></div>
+        <div id="win-name" class="result-name"></div>
+        <div id="win-formula" class="result-formula"></div>
+        <div class="structure-wrap">
+          <canvas id="win-canvas" width="420" height="240"></canvas>
+        </div>
+        <a id="win-wiki" class="btn-wiki" href="#" target="_blank" rel="noopener noreferrer">Wikipediaで見る ↗</a>
+      </div>
+      <button id="btn-share-win" class="btn-x">Xでポストする</button>
+      <button id="btn-restart-win" class="btn-primary">もう一度</button>
+    </div>
+
+    <!-- 博士の敗北画面 -->
+    <div id="screen-lose" class="screen">
+      <div class="lose-title">参りました！</div>
+      <input id="lose-answer" class="lose-input" type="text" placeholder="思い浮かべた分子名（任意）" />
+      <button id="btn-share-lose" class="btn-x">Xでポストする</button>
+      <button id="btn-restart-lose" class="btn-primary">もう一度</button>
+    </div>
+
+    <!-- 隠しデバッグパネル -->
+    <div id="debug-panel" class="debug-panel"></div>
+  </div>
+
+  <script>
+    let ALL_QUESTIONS = [];
+    let ALL_COMPOUNDS = [];
+
+    let probs = [];
+    let asked = new Set();
+    let rejected = new Set();
+    let history = [];
+    let currentQIdx = -1;
+    let currentGuess = null;
+    let wrongCount = 0;
+    let debugOpen = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function setMascot(state, text) {
+      $("mascot").className = `mascot-svg state-${state}`;
+      $("speech").textContent = text;
+    }
+
+    function showScreen(name) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      $(`screen-${name}`).classList.add("active");
+    }
+
+    function formatFormulaHTML(formula) {
+      const escaped = String(formula || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      return escaped.replace(/(\d+)/g, "<sub>$1</sub>");
+    }
+
+    function wikiUrl(name) {
+      return `https://ja.wikipedia.org/wiki/${encodeURIComponent(name)}`;
+    }
+
+    function drawStructure(canvasId, smiles) {
+      const canvas = $(canvasId);
+      const w = 280;
+      const h = 170;
+
+      // SmilesDrawer内部のDPI補正によるズレを防ぐため毎回リセット
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+
+      // メタンは結合線がなく縦並びになるため、十字の構造式を直接描画
+      if (smiles === "C" || smiles === "[CH4]") {
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.scale(dpr, dpr);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const len = 36;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 13); ctx.lineTo(cx, cy - len);
+        ctx.moveTo(cx, cy + 13); ctx.lineTo(cx, cy + len);
+        ctx.moveTo(cx - 13, cy); ctx.lineTo(cx - len, cy);
+        ctx.moveTo(cx + 13, cy); ctx.lineTo(cx + len, cy);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 20px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("C", cx, cy + 1);
+        ctx.fillText("H", cx, cy - len - 13);
+        ctx.fillText("H", cx, cy + len + 14);
+        ctx.fillText("H", cx - len - 14, cy + 1);
+        ctx.fillText("H", cx + len + 14, cy + 1);
+        return;
+      }
+
+      if (!window.SmilesDrawer) return;
+
+      // 重原子が3個以下の極小分子（エタン・エタノール等）は末端炭素も表示
+      const heavyCount = (smiles.match(/Cl|Br|[BCNOPSFIbcnops]/g) || []).length;
+
+      try {
+        const drawer = new SmilesDrawer.Drawer({
+          width: w,
+          height: h,
+          bondThickness: 1.5,
+          terminalCarbons: heavyCount <= 3,
+          compactDrawing: false,
+        });
+        SmilesDrawer.parse(
+          smiles,
+          (tree) => drawer.draw(tree, canvasId, "light", false),
+          (err) => console.warn("SmilesDrawer parse error:", err)
+        );
+      } catch (e) {
+        console.warn("SmilesDrawer error:", e);
+      }
+    }
+
+    function launchConfetti() {
+      const canvas = $("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ["#38bdf8", "#a855f7", "#fbbf24", "#10b981", "#f43f5e"];
+      const pieces = Array.from({ length: 75 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.35,
+        w: 6 + Math.random() * 5,
+        h: 10 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: 2.5 + Math.random() * 3.8,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.22,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      }));
+
+      const start = performance.now();
+      function frame(now) {
+        const elapsed = now - start;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const alpha = elapsed > 2000 ? Math.max(0, 1 - (elapsed - 2000) / 800) : 1;
+        ctx.globalAlpha = alpha;
+
+        for (const p of pieces) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.04;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+
+        if (elapsed < 2800) {
+          requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function entropy(dist) {
+      let h = 0;
+      for (let i = 0; i < dist.length; i++) {
+        const p = dist[i];
+        if (p > 1e-12) h -= p * Math.log2(p);
+      }
+      return h;
+    }
+
+    function normalize(arr) {
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) sum += arr[i];
+      if (sum <= 0) return arr.map(() => 0);
+      return arr.map((v) => v / sum);
+    }
+
+    function likelihood(pTrue, ans) {
+      const pFalse = 1 - pTrue;
+      switch (ans) {
+        case "yes":          return pTrue;
+        case "probably":     return 0.75 * pTrue + 0.25 * pFalse;
+        case "idk":          return 1.0;
+        case "probably_not": return 0.25 * pTrue + 0.75 * pFalse;
+        case "no":           return pFalse;
+        default:             return 1.0;
+      }
+    }
+
+    // 優秀な上位候補の中からランダムに次の質問を選ぶ
+    function pickNextQuestion() {
+      const currentH = entropy(probs);
+      const n = ALL_COMPOUNDS.length;
+      const qLen = ALL_QUESTIONS.length;
+      const candidates = [];
+      let bestGain = -1;
+
+      for (let q = 0; q < qLen; q++) {
+        if (asked.has(q)) continue;
+
+        let pYes = 0;
+        for (let i = 0; i < n; i++) {
+          const p = probs[i];
+          if (p > 1e-12) {
+            pYes += p * ALL_COMPOUNDS[i].pArr[q];
+          }
+        }
+        const pNo = 1 - pYes;
+
+        let hYes = 0;
+        let hNo = 0;
+        for (let i = 0; i < n; i++) {
+          const p = probs[i];
+          if (p <= 1e-12) continue;
+          const py = p * ALL_COMPOUNDS[i].pArr[q];
+          const pn = p - py;
+          if (pYes > 1e-9 && py > 1e-12) {
+            const r = py / pYes;
+            hYes -= r * Math.log2(r);
+          }
+          if (pNo > 1e-9 && pn > 1e-12) {
+            const r = pn / pNo;
+            hNo -= r * Math.log2(r);
+          }
+        }
+
+        const gain = currentH - (pYes * hYes + pNo * hNo);
+        if (gain > bestGain) bestGain = gain;
+        if (gain >= 0.015) {
+          candidates.push({ q, gain });
+        }
+      }
+
+      if (candidates.length === 0 || bestGain < 0.015) return -1;
+
+      const isEarly = asked.size < 3;
+      const ratio = isEarly ? 0.80 : 0.90;
+      const maxPool = isEarly ? 6 : 3;
+
+      const topPool = candidates
+        .filter((c) => c.gain >= bestGain * ratio)
+        .sort((a, b) => b.gain - a.gain)
+        .slice(0, maxPool);
+
+      const totalWeight = topPool.reduce((sum, c) => sum + c.gain * c.gain, 0);
+      let r = Math.random() * totalWeight;
+      for (const c of topPool) {
+        r -= c.gain * c.gain;
+        if (r <= 0) return c.q;
+      }
+      return topPool[0].q;
+    }
+
+    function getTopCandidates(limit = 5) {
+      const list = [];
+      for (let i = 0; i < ALL_COMPOUNDS.length; i++) {
+        const c = ALL_COMPOUNDS[i];
+        if (!rejected.has(c.id) && probs[i] > 0) {
+          list.push({ compound: c, prob: probs[i] });
+        }
+      }
+      list.sort((a, b) => b.prob - a.prob);
+      return list.slice(0, limit);
+    }
+
+    function updateDebugAndMeter() {
+      const top = getTopCandidates(5);
+      const bestProb = top.length ? top[0].prob : 0;
+      const pct = Math.round(bestProb * 100);
+
+      $("confidence-text").textContent = `${pct}%`;
+      $("confidence-bar").style.width = `${pct}%`;
+
+      if (debugOpen) {
+        $("debug-panel").innerHTML = top
+          .map((x, idx) => `${idx + 1}. ${x.compound.name}（${(x.prob * 100).toFixed(1)}%）`)
+          .join("<br>");
+      }
+    }
+
+    function renderQuestion(text) {
+      const box = $("question-text");
+      box.classList.remove("fade");
+      void box.offsetWidth;
+      box.textContent = text;
+      box.classList.add("fade");
+    }
+
+    function startGame() {
+      asked = new Set();
+      rejected = new Set();
+      history = [];
+      wrongCount = 0;
+      probs = normalize(ALL_COMPOUNDS.map((c) => c.weight));
+
+      showScreen("play");
+      nextStep();
+    }
+
+    function nextStep() {
+      updateDebugAndMeter();
+      const top = getTopCandidates(3);
+
+      if (top.length === 0) {
+        triggerLose();
+        return;
+      }
+
+      const best = top[0];
+      const second = top[1];
+      const qCount = asked.size;
+      const nextQIdx = pickNextQuestion();
+
+      const clearLead = second ? best.prob >= 0.65 && best.prob >= second.prob * 4.0 : true;
+      const shouldGuess =
+        (best.prob >= 0.78 && qCount >= 4) ||
+        (clearLead && qCount >= 6) ||
+        best.prob >= 0.92 ||
+        qCount >= 22 ||
+        nextQIdx === -1;
+
+      if (shouldGuess) {
+        triggerGuess(best.compound);
+        return;
+      }
+
+      currentQIdx = nextQIdx;
+      $("q-counter").textContent = `Q.${qCount + 1}`;
+      renderQuestion(ALL_QUESTIONS[currentQIdx].text);
+      $("btn-undo").disabled = history.length === 0;
+
+      if (best.prob >= 0.5) {
+        setMascot("confident", "なるほど…構造が見えてきたぞ。");
+      } else if (qCount === 0) {
+        setMascot("normal", "まずは骨格から調べてみよう。");
+      } else {
+        const lines = [
+          "ふむ、興味深いな…",
+          "少しずつ絞れてきたぞ。",
+          "なるほど、そういう構造か…",
+          "あと少しで特定できそうだ。",
+        ];
+        setMascot("normal", lines[qCount % lines.length]);
+      }
+    }
+
+    function handleAnswer(ans) {
+      history.push({
+        probs: [...probs],
+        asked: new Set(asked),
+        rejected: new Set(rejected),
+        wrongCount,
+      });
+
+      asked.add(currentQIdx);
+
+      probs = normalize(
+        ALL_COMPOUNDS.map((c, i) => {
+          if (rejected.has(c.id)) return 0;
+          return probs[i] * likelihood(c.pArr[currentQIdx], ans);
+        })
+      );
+
+      nextStep();
+    }
+
+    function handleUndo() {
+      if (history.length === 0) return;
+      const prev = history.pop();
+      probs = prev.probs;
+      asked = prev.asked;
+      rejected = prev.rejected;
+      wrongCount = prev.wrongCount;
+      showScreen("play");
+      nextStep();
+    }
+
+    function triggerGuess(compound) {
+      currentGuess = compound;
+      $("q-counter").textContent = `${asked.size}問で推理`;
+      $("guess-name").textContent = compound.name;
+      $("guess-formula").innerHTML = formatFormulaHTML(compound.formula);
+      $("guess-wiki").href = wikiUrl(compound.name);
+      setMascot("eureka", "わかったぞ！これではないかね？");
+      showScreen("guess");
+      drawStructure("structure-canvas", compound.smiles);
+      updateDebugAndMeter();
+    }
+
+    function handleCorrect() {
+      $("win-meta").textContent = `${asked.size}問で的中`;
+      $("win-name").textContent = currentGuess.name;
+      $("win-formula").innerHTML = formatFormulaHTML(currentGuess.formula);
+      $("win-wiki").href = wikiUrl(currentGuess.name);
+      setMascot("eureka", "ふっふっふ、見事に的中じゃな！");
+      showScreen("win");
+      drawStructure("win-canvas", currentGuess.smiles);
+      launchConfetti();
+    }
+
+    function handleWrong() {
+      history.push({
+        probs: [...probs],
+        asked: new Set(asked),
+        rejected: new Set(rejected),
+        wrongCount,
+      });
+
+      rejected.add(currentGuess.id);
+      wrongCount++;
+
+      probs = normalize(
+        ALL_COMPOUNDS.map((c, i) => (rejected.has(c.id) ? 0 : probs[i]))
+      );
+
+      const remaining = getTopCandidates(1);
+      if (wrongCount >= 3 || remaining.length === 0) {
+        triggerLose();
+        return;
+      }
+
+      showScreen("play");
+      setMascot("shocked", "むむっ、外したか！もう1つ教えてくれ。");
+
+      const nextQIdx = pickNextQuestion();
+      if (nextQIdx === -1) {
+        triggerGuess(remaining[0].compound);
+      } else {
+        currentQIdx = nextQIdx;
+        $("q-counter").textContent = `Q.${asked.size + 1}`;
+        renderQuestion(ALL_QUESTIONS[currentQIdx].text);
+        $("btn-undo").disabled = history.length === 0;
+        updateDebugAndMeter();
+      }
+    }
+
+    function triggerLose() {
+      $("q-counter").textContent = "勝利";
+      $("lose-answer").value = "";
+      setMascot("shocked", "ぐぬぬ…まだまだ勉強不足じゃな。");
+      showScreen("lose");
+      updateDebugAndMeter();
+    }
+
+    function openShare(text) {
+      const isPublic = !location.hostname.includes("localhost") && location.hostname !== "127.0.0.1";
+      const shareUrl = isPublic ? `\n${location.href}` : "";
+      const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text + shareUrl)}`;
+      window.open(url, "_blank");
+    }
+
+    // 隠しデバッグ（左上バッジを5回連続タップで開閉）
+    let tapCount = 0;
+    let tapTimer = null;
+    $("secret-badge").addEventListener("click", () => {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+      if (tapCount >= 5) {
+        tapCount = 0;
+        debugOpen = !debugOpen;
+        $("debug-panel").classList.toggle("open", debugOpen);
+        updateDebugAndMeter();
+      }
+    });
+
+    $("btn-start").addEventListener("click", startGame);
+    $("btn-undo").addEventListener("click", handleUndo);
+    $("btn-correct").addEventListener("click", handleCorrect);
+    $("btn-wrong").addEventListener("click", handleWrong);
+    $("btn-restart-win").addEventListener("click", () => {
+      setMascot("normal", "有機化合物を1つ思い浮かべてくれ。");
+      $("q-counter").textContent = `${ALL_COMPOUNDS.length.toLocaleString()}分子`;
+      showScreen("start");
+    });
+    $("btn-restart-lose").addEventListener("click", () => {
+      setMascot("normal", "有機化合物を1つ思い浮かべてくれ。");
+      $("q-counter").textContent = `${ALL_COMPOUNDS.length.toLocaleString()}分子`;
+      showScreen("start");
+    });
+
+    document.querySelectorAll("[data-ans]").forEach((btn) => {
+      btn.addEventListener("click", () => handleAnswer(btn.dataset.ans));
+    });
+
+    $("btn-share-win").addEventListener("click", () => {
+      openShare(
+        `有機化合物アキネーター（ベンゼン博士）に${asked.size}問で【${currentGuess.name}】を当てられました！\n#有機化合物アキネーター`
+      );
+    });
+
+    $("btn-share-lose").addEventListener("click", () => {
+      const ans = $("lose-answer").value.trim();
+      const body = ans
+        ? `有機化合物アキネーター（ベンゼン博士）に【${ans}】で勝ちました！`
+        : `有機化合物アキネーター（ベンゼン博士）に勝ちました！`;
+      openShare(`${body}\n#有機化合物アキネーター`);
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("./compounds.json");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        ALL_QUESTIONS = raw.questions;
+        const qLen = ALL_QUESTIONS.length;
+
+        if (raw.format === "compact_v1") {
+          ALL_COMPOUNDS = raw.compounds.map((row, idx) => {
+            const [name, formula, smiles, sitelinks, bits] = row;
+            const pArr = new Float32Array(qLen);
+            for (let j = 0; j < qLen; j++) {
+              pArr[j] = bits.charCodeAt(j) === 49 ? 0.95 : 0.05;
+            }
+            return {
+              id: idx,
+              name,
+              formula,
+              smiles,
+              weight: Math.pow(sitelinks, 2.3),
+              pArr,
+            };
+          });
+        } else {
+          ALL_COMPOUNDS = raw.compounds.map((c, idx) => {
+            const pArr = new Float32Array(qLen);
+            for (let j = 0; j < qLen; j++) {
+              pArr[j] = c.probs[ALL_QUESTIONS[j].id] ?? 0.5;
+            }
+            return {
+              id: idx,
+              name: c.name,
+              formula: c.formula,
+              smiles: c.smiles,
+              weight: c.weight || 1.0,
+              pArr,
+            };
+          });
+        }
+
+        $("q-counter").textContent = `${ALL_COMPOUNDS.length.toLocaleString()}分子`;
+        $("btn-start").disabled = false;
+      } catch (err) {
+        const box = $("error-box");
+        box.style.display = "block";
+        box.innerHTML =
+          "<strong>compounds.json を読み込めませんでした。</strong><br>" +
+          "ターミナルで <code>python -m http.server 8000</code> を実行し、<code>http://localhost:8000</code> を開いてください。";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
